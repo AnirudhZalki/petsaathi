@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Find {{ pet.name }} | PetSaath - Your Pet’s True Companion</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .glass { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(10px); }
+        .pet-card { background: linear-gradient(135deg, #4338ca 0%, #6366f1 100%); }
+    </style>
+</head>
+<body class="bg-slate-100 font-sans">
+    {% if pet.is_lost %}
+    <div class="bg-red-600 text-white p-3 text-center font-black animate-pulse sticky top-0 z-50 shadow-lg">
+        🚨 URGENT: {{ pet.name|upper }} IS LOST
+    </div>
+    {% else %}
+    <div class="bg-green-600 text-white p-3 text-center font-bold sticky top-0 z-50 shadow-lg">
+        ✅ THIS PET IS SAFE & PROTECTED
+    </div>
+    {% endif %}
+
+    <div class="max-w-md mx-auto min-h-screen bg-white shadow-2xl pb-20">
+        <!-- Digital Pet Pass (Premium UI) -->
+        <div class="p-6">
+            <div class="pet-card rounded-3xl p-6 text-white shadow-xl relative overflow-hidden">
+                <div class="absolute -right-10 -bottom-10 opacity-10">
+                    <i class="fa-solid fa-paw fa-10x"></i>
+                </div>
+                <div class="flex justify-between items-start mb-8">
+                    <div>
+                        <p class="text-[10px] uppercase tracking-widest opacity-70">Official Pet Identity</p>
+                        <h1 class="text-3xl font-black">{{ pet.name }}</h1>
+                    </div>
+                    <div class="bg-white/20 p-2 rounded-xl backdrop-blur">
+                        <i class="fa-solid fa-id-badge fa-lg"></i>
+                    </div>
+                </div>
+
+                <div class="flex items-center space-x-4">
+                    <div class="w-24 h-24 rounded-2xl border-2 border-white/30 overflow-hidden shadow-lg">
+                        {% if pet.photo %}
+                        <img src="{{ pet.photo.url }}" class="w-full h-full object-cover">
+                        {% else %}
+                        <div class="bg-indigo-400 h-full flex items-center justify-center"><i class="fa-solid fa-paw fa-2x"></i></div>
+                        {% endif %}
+                    </div>
+                    <div class="space-y-1">
+                        <p class="text-xs font-bold"><span class="opacity-60">Breed:</span> {{ pet.breed|default:"Unknown" }}</p>
+                        <p class="text-xs font-bold"><span class="opacity-60">Age:</span> {{ pet.age|default:"N/A" }}</p>
+                        <p class="text-xs font-bold"><span class="opacity-60">Status:</span> {{ pet.is_lost|yesno:"Lost,Safe" }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="px-6 space-y-6">
+            <!-- AI Advice Block (Visible after report) -->
+            {% if ai_advice %}
+            <div class="bg-indigo-50 border-2 border-indigo-200 rounded-2xl p-4 shadow-sm">
+                <h3 class="font-black text-indigo-900 text-sm mb-2 flex items-center">
+                    <i class="fa-solid fa-robot mr-2"></i> AI Emergency Assistant
+                </h3>
+                <div class="text-sm text-indigo-800 leading-relaxed whitespace-pre-line">
+                    {{ ai_advice }}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Immediate Contact Buttons -->
+            <div class="grid grid-cols-2 gap-3">
+                <a href="tel:{{ pet.phone_number }}" class="bg-green-500 text-white p-4 rounded-2xl flex flex-col items-center justify-center font-bold shadow-lg hover:bg-green-600 active:scale-95 transition">
+                    <i class="fa-solid fa-phone mb-2"></i> Call Owner
+                </a>
+                <a href="https://wa.me/{{ pet.phone_number }}?text=I%20found%20{{ pet.name }}!" class="bg-emerald-600 text-white p-4 rounded-2xl flex flex-col items-center justify-center font-bold shadow-lg hover:bg-emerald-700 active:scale-95 transition">
+                    <i class="fa-brands fa-whatsapp mb-2"></i> WhatsApp
+                </a>
+            </div>
+
+            <!-- Medical Information -->
+            <div class="bg-slate-50 rounded-2xl p-5 border border-slate-200">
+                <h3 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-3">Critical Information</h3>
+                <div class="space-y-3">
+                    <div class="flex items-center text-sm text-slate-700">
+                        <i class="fa-solid fa-notes-medical w-6 text-indigo-500"></i>
+                        <span><strong>Notes:</strong> {{ pet.medical_notes|default:"None" }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Location Reporting Form (Only Visible if Lost) -->
+            {% if pet.is_lost %}
+            <div class="bg-indigo-600 rounded-3xl p-6 text-white shadow-xl mb-10">
+                <h3 class="font-bold mb-1 italic">Found {{ pet.name }}?</h3>
+                <p class="text-[10px] opacity-80 mb-4 uppercase tracking-tighter font-bold">Help the owner find them faster</p>
+
+                {% if messages %}
+                    {% for message in messages %}
+                        <div class="bg-white/20 p-3 rounded-xl mb-4 text-xs font-bold">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+
+                <form method="post" class="space-y-3 text-slate-900" id="finderForm">
+                    {% csrf_token %}
+                    <input type="hidden" name="lat" id="id_lat">
+                    <input type="hidden" name="lng" id="id_lng">
+
+                    <input type="text" name="finder_name" placeholder="Your Name (Optional)" class="w-full p-3 rounded-xl focus:ring-4 focus:ring-white/20 outline-none">
+                    <input type="text" name="finder_contact" placeholder="Phone Number (Optional)" class="w-full p-3 rounded-xl focus:ring-4 focus:ring-white/20 outline-none">
+
+                    <div class="relative">
+                        <textarea id="loc_field" name="location_text" placeholder="Where is the pet? (Optional)" class="w-full p-3 rounded-xl pr-10 focus:ring-4 focus:ring-white/20 outline-none" rows="2"></textarea>
+                        <button type="button" onclick="getLocation()" class="absolute right-3 top-3 text-indigo-600 hover:scale-110 transition">
+                            <i class="fa-solid fa-location-crosshairs fa-lg"></i>
+                        </button>
+                    </div>
+
+                    <textarea name="message" placeholder="Behavior or condition notes... (Optional)" class="w-full p-3 rounded-xl focus:ring-4 focus:ring-white/20 outline-none" rows="2"></textarea>
+
+                    <div id="gps-status" class="text-[10px] text-white/60 font-bold uppercase tracking-widest px-1"></div>
+
+                    <button type="submit" class="w-full bg-white text-indigo-600 py-4 rounded-xl font-black text-lg shadow-lg hover:bg-slate-100 transition active:scale-95">
+                        SEND RECOVERY REPORT
+                    </button>
+                </form>
+            </div>
+            {% else %}
+            <div class="bg-slate-50 border-2 border-dashed border-slate-200 rounded-3xl p-8 text-center text-slate-400">
+                <i class="fa-solid fa-shield-cat fa-3x mb-4 opacity-30"></i>
+                <p class="font-bold text-sm">Reporting is disabled because the owner has marked this pet as Safe.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <script>
+        function getLocation() {
+            const status = document.getElementById('gps-status');
+            const latIn = document.getElementById('id_lat');
+            const lngIn = document.getElementById('id_lng');
+            const locText = document.getElementById('loc_field');
+
+            if (navigator.geolocation) {
+                status.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> Syncing with GPS satellites...";
+                navigator.geolocation.getCurrentPosition((pos) => {
+                    latIn.value = pos.coords.latitude;
+                    lngIn.value = pos.coords.longitude;
+                    locText.value = "GPS Point Captured automatically.";
+                    status.innerHTML = "✅ GPS SIGNAL ACQUIRED";
+                    status.classList.add('text-green-300');
+                }, (error) => {
+                    status.innerHTML = "⚠️ GPS Unavailable. Please type location.";
+                });
+            }
+        }
+        {% if pet.is_lost %}
+        window.onload = function() { setTimeout(getLocation, 1500); }
+        {% endif %}
+    </script>
+</body>
+</html>

@@ -1,0 +1,163 @@
+{% extends 'base.html' %}
+{% block content %}
+<!-- Leaflet CSS/JS for the Tracking Map -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<div class="max-w-5xl mx-auto p-4 md:p-8">
+    <!-- Header Section -->
+    <div class="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="flex items-center">
+            <a href="{% url 'dashboard' %}" class="w-12 h-12 bg-white shadow-sm border border-slate-100 rounded-2xl flex items-center justify-center mr-4 text-slate-400 hover:text-indigo-600 transition-all hover:shadow-md">
+                <i class="fa-solid fa-arrow-left"></i>
+            </a>
+            <div>
+                <h2 class="text-3xl font-black text-slate-800">Tracking: {{ pet.name }}</h2>
+                <p class="text-sm text-slate-400 font-bold uppercase tracking-wider">Historical Recovery Path</p>
+            </div>
+        </div>
+        <div class="bg-indigo-600 px-6 py-3 rounded-2xl text-white shadow-lg shadow-indigo-100 flex items-center">
+            <div class="mr-4 pr-4 border-r border-indigo-400">
+                <p class="text-[10px] font-black uppercase opacity-70">Total Scans</p>
+                <p class="text-xl font-black">{{ pet.scan_count }}</p>
+            </div>
+            <div>
+                <p class="text-[10px] font-black uppercase opacity-70">Reports</p>
+                <p class="text-xl font-black">{{ reports.count }}</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Interactive History Map -->
+    <div class="bg-white rounded-[2.5rem] p-4 shadow-xl shadow-slate-200/50 border border-slate-100 mb-10">
+        <div class="flex items-center justify-between mb-4 px-4">
+            <h3 class="font-black text-slate-800 flex items-center">
+                <i class="fa-solid fa-route text-indigo-500 mr-2"></i> Live Recovery Map
+            </h3>
+            <span class="text-[10px] font-black text-slate-400 uppercase">Showing all spotted locations</span>
+        </div>
+        <div id="tracking-map" class="w-full h-[400px] rounded-[2rem] z-0 border border-slate-50"></div>
+    </div>
+
+    <!-- Detailed Reports Timeline -->
+    <div class="space-y-6">
+        <h3 class="font-black text-slate-800 text-xl px-2 flex items-center">
+            <i class="fa-solid fa-list-ul mr-2 text-indigo-600"></i> Detailed Activity Log
+        </h3>
+
+        {% for report in reports %}
+        <div class="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 flex flex-col md:flex-row gap-6 hover:border-indigo-200 transition-colors">
+            <div class="flex-grow space-y-4">
+                <div class="flex justify-between items-start">
+                    <div class="flex items-center">
+                        <div class="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center text-slate-400 mr-4 font-black">
+                            {{ forloop.revcounter }}
+                        </div>
+                        <div>
+                            <h4 class="font-black text-slate-800 text-lg">{{ report.finder_name }}</h4>
+                            <p class="text-xs text-slate-400 font-bold uppercase tracking-tight">
+                                <i class="fa-regular fa-clock mr-1"></i> {{ report.timestamp|date:"M d, Y • H:i" }}
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex gap-2">
+                        <a href="tel:{{ report.finder_contact }}" class="w-12 h-12 bg-green-500 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-green-100 transition hover:scale-110">
+                            <i class="fa-solid fa-phone"></i>
+                        </a>
+                        {% if report.lat and report.lng %}
+                        <a href="https://www.google.com/maps?q={{ report.lat }},{{ report.lng }}" target="_blank" class="w-12 h-12 bg-indigo-600 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-100 transition hover:scale-110">
+                            <i class="fa-solid fa-location-arrow"></i>
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="bg-slate-50 p-5 rounded-2xl italic text-slate-600 text-sm border border-slate-100 relative">
+                    <i class="fa-solid fa-comment-dots absolute -top-2 -left-2 text-indigo-200 fa-2x opacity-50"></i>
+                    "{{ report.message }}"
+                </div>
+
+                {% if report.ai_advice %}
+                <div class="bg-indigo-900 p-5 rounded-2xl text-white text-xs shadow-inner">
+                    <p class="font-black uppercase tracking-widest mb-2 flex items-center text-indigo-300">
+                        <i class="fa-solid fa-wand-magic-sparkles mr-2"></i> AI Emergency Guidance
+                    </p>
+                    <div class="leading-relaxed whitespace-pre-line opacity-90">{{ report.ai_advice }}</div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% empty %}
+        <div class="text-center py-24 bg-white rounded-[3rem] border-2 border-dashed border-slate-100 shadow-inner">
+            <div class="bg-indigo-50 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6 text-indigo-200">
+                <i class="fa-solid fa-map-location-dot fa-4x"></i>
+            </div>
+            <h3 class="text-slate-800 font-black text-xl mb-2">No Spotted Locations</h3>
+            <p class="text-slate-400 max-w-xs mx-auto text-sm">Once a finder scans the tag and shares their location, a tracking path will appear on the map above.</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+    // Initialize the Tracking Map
+    var trackingMap = L.map('tracking-map', {
+        scrollWheelZoom: false,
+        zoomControl: true
+    }).setView([20.5937, 78.9629], 5);
+
+    // Using a clean, professional map style
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap'
+    }).addTo(trackingMap);
+
+    var pathPoints = [];
+    var markers = [];
+
+    {% for report in reports %}
+        {% if report.lat and report.lng %}
+            // Add point to the path array (newest to oldest or vice versa)
+            var point = [{{ report.lat }}, {{ report.lng }}];
+            pathPoints.push(point);
+
+            // Create a custom marker with a pulse effect for the most recent one
+            var marker = L.marker(point).addTo(trackingMap)
+                .bindPopup(`
+                    <div class="p-2">
+                        <p class="font-black text-indigo-600 mb-1">Spotted by {{ report.finder_name }}</p>
+                        <p class="text-[10px] text-slate-400 uppercase">{{ report.timestamp|date:"M d, H:i" }}</p>
+                        <a href="https://www.google.com/maps?q={{ report.lat }},{{ report.lng }}" target="_blank" class="block mt-2 text-[10px] font-black text-indigo-500 underline">Open in Google Maps</a>
+                    </div>
+                `);
+            markers.push(point);
+        {% endif %}
+    {% endfor %}
+
+    // Draw a connecting line between locations to show the "Path"
+    if (pathPoints.length > 1) {
+        var polyline = L.polyline(pathPoints, {
+            color: '#4f46e5',
+            weight: 3,
+            opacity: 0.5,
+            dashArray: '10, 10',
+            lineJoin: 'round'
+        }).addTo(trackingMap);
+    }
+
+    // Auto-fit map to show all tracking points
+    if (markers.length > 0) {
+        trackingMap.fitBounds(new L.LatLngBounds(markers), { padding: [50, 50] });
+    }
+</script>
+
+<style>
+    .leaflet-popup-content-wrapper {
+        border-radius: 1rem;
+        padding: 0;
+        overflow: hidden;
+    }
+    .leaflet-popup-content {
+        margin: 0;
+    }
+</style>
+{% endblock %}
